@@ -25,6 +25,7 @@ public partial class App : WpfApp
     private ItemPanelViewModel _vm = null!;
     private TrayIcon? _tray;
     private Ui.DebugWindow? _debugWindow;
+    private Ui.RegionOverlayWindow? _regionOverlay;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -96,6 +97,20 @@ public partial class App : WpfApp
     /// <summary>Clears the wiki cache (tray menu) so lookups re-fetch fresh.</summary>
     public void ClearCache() => _cache?.Clear();
 
+    /// <summary>Whether the live "capture regions" overlay is currently showing.</summary>
+    public bool RegionOverlayVisible => _regionOverlay?.IsVisible == true;
+
+    /// <summary>Toggles the transparent overlay that draws the capture boxes around the cursor.</summary>
+    public void ToggleRegionOverlay()
+    {
+        RunOnUi(() =>
+        {
+            _regionOverlay ??= new Ui.RegionOverlayWindow();
+            if (_regionOverlay.IsVisible) _regionOverlay.Stop();
+            else _regionOverlay.Start();
+        });
+    }
+
     /// <summary>Opens (or focuses) the live OCR debug window.</summary>
     public void ShowDebugWindow()
     {
@@ -116,7 +131,13 @@ public partial class App : WpfApp
     {
         _hotkey?.Dispose();
         _hotkey = new HoldHotkey(_settings.Hotkey, Dispatcher);
-        _hotkey.Held += () => _coordinator!.OnHotkey();
+        // The hook is global; only run the lookup when EQ owns the foreground window, so the combo
+        // (e.g. a capital "A") doesn't trigger a lookup while typing in another app.
+        _hotkey.Held += () =>
+        {
+            if (ForegroundWindow.IsProcess(_settings.GameProcessName))
+                _coordinator!.OnHotkey();
+        };
         _hotkey.Released += () => _coordinator!.Hide();
         _hotkey.Start();
     }
@@ -135,6 +156,7 @@ public partial class App : WpfApp
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _regionOverlay?.Close();
         _tray?.Dispose();
         _hotkey?.Dispose();
         _cache?.Dispose();

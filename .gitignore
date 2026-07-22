@@ -4,6 +4,9 @@ obj/
 publish/
 *.user
 
+# Local OCR debug captures (enabled via the "ocrdebug" flag file)
+debug-captures/
+
 # Rider / VS
 .vs/
 .idea/
